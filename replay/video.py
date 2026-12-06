@@ -58,8 +58,9 @@ def render_video(leg_dir: Path, out: Path, cfg: Config, emu: Emulator, start_dec
     with tempfile.TemporaryDirectory() as tmp:
         silent, wav_path = Path(tmp) / "video.mp4", Path(tmp) / "audio.wav"
         enc = None
+        ffmpeg_log = Path(tmp) / "ffmpeg.log"
         try:
-            with sync_playwright() as pw, wave.open(str(wav_path), "wb") as wav:
+            with sync_playwright() as pw, wave.open(str(wav_path), "wb") as wav, open(ffmpeg_log, "wb") as ffmpeg_err:
                 wav.setnchannels(2)
                 wav.setsampwidth(2)
                 wav.setframerate(rate)
@@ -73,7 +74,7 @@ def render_video(leg_dir: Path, out: Path, cfg: Config, emu: Emulator, start_dec
                     ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", repr(emu.fps), "-i", "-",
                      "-fps_mode", "passthrough", "-video_track_timescale", "60000",
                      "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", str(silent)],
-                    stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+                    stdin=subprocess.PIPE, stderr=ffmpeg_err)
                 n = 0
                 for f in _frames(leg_dir, cfg, emu, start_decision, end_decision):
                     page.evaluate("s => mkRender(s, 0)", f.state)
@@ -84,8 +85,8 @@ def render_video(leg_dir: Path, out: Path, cfg: Config, emu: Emulator, start_dec
                 if errors:
                     raise RuntimeError(f"screen page errors: {errors}")
             enc.stdin.close()
-            err = enc.stderr.read().decode()
             if enc.wait() or n == 0:
+                err = ffmpeg_log.read_text(errors="replace")
                 raise RuntimeError(f"no video produced ({n} frames): {err[-2000:]}")
         finally:
             server.stop()

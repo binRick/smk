@@ -112,3 +112,15 @@ def test_missing_entry_refused(tmp_path):
     path.write_text(RAM_MAP_PATH.read_text().replace("[p2_lap]", "[p2_lap_renamed]"))
     with pytest.raises(ValueError, match="p2_lap"):
         load_ram_map(path)
+
+
+def test_unknown_phase_is_racing_and_warned_once(caplog):
+    import referee.facts as facts_mod
+    facts_mod._warned_phases.clear()
+    ram = ram_with(**{**RACING, "phase": 77})
+    with caplog.at_level("WARNING", logger="referee.facts"):
+        assert read_facts(ram, "race", "mario_circuit_1").phase == Phase.RACING
+        assert read_facts(ram, "race", "mario_circuit_1").phase == Phase.RACING
+        read_facts(ram_with(**{**RACING, "phase": 78}), "race", "mario_circuit_1")
+    msgs = [r.getMessage() for r in caplog.records if "unknown phase" in r.getMessage()]
+    assert len(msgs) == 2 and "unknown:77" in msgs[0] and "unknown:78" in msgs[1]

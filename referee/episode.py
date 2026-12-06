@@ -240,8 +240,13 @@ def series_scoreboard(cfg: Config, tapes_root: Path) -> dict:
         row = {"no": e.no, "mode": e.mode, "course": e.course, "status": "pending", "winner": None, "tiebreak": None}
         path = Path(tapes_root) / f"ep{e.no}" / "episode.json"
         if path.exists():
-            s = EpisodeState.load(cfg, path.parent)
-            o = s.outcome()
+            try:
+                s = EpisodeState.load(cfg, path.parent)
+                o = s.outcome()
+            except (json.JSONDecodeError, EpisodeFormatError, OSError, KeyError) as err:  # one bad episode.json is one bad row
+                row.update(status="error", error=f"{type(err).__name__}: {err}")
+                episodes.append(row)
+                continue
             row.update(status="complete" if s.over() else "paused" if s.paused() else "started",
                        legs_won=o["legs_won"], tiebreak=o["tiebreak"])
             for k in ("total_time_cs", "popped"):

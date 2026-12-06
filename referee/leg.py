@@ -300,7 +300,7 @@ class _Leg:
             # A side that was down starts a new run of failures after its pause (a pause record names it and the
             # decision it came after); any other side's run goes on from the decisions kept.
             resets: dict[int, set[str]] = {}
-            for r in reader._raw_records():
+            for r in reader.raw_records():
                 if r["type"] == "pause" and r.get("player") and "at_decision" in r:
                     resets.setdefault(r["at_decision"], set()).update(r["player"].split(","))
             self._reset_streaks(resets.get(0, ()))
@@ -322,7 +322,7 @@ class _Leg:
             # void: the leg goes on from its state.
             self.tape.rollback_telemetry(self.emu.frame_count)
             self.tape.append({"type": "rollback", "to_decision": self.d, "reason": "resume"})
-            self.attempt = 1 + sum(r["type"] == "resume" for r in reader._raw_records()) + 1
+            self.attempt = 1 + sum(r["type"] == "resume" for r in reader.raw_records()) + 1
             self.retained = self.d
             self.tape.append({"type": "resume", "wall": _wall_ms(), "attempt": self.attempt,
                               "last_retained_decision": self.d, "failures": dict(self.failures)})
@@ -346,7 +346,7 @@ class _Leg:
             end = leg_end(f, self.cfg)
             if end:  # read on the frame that ended the leg: the race clock runs on after it
                 return await self._finish(f, *end)
-            if self.emu.frame_count - self.cap_from >= MAX_LEG_FRAMES:
+            if self._at_cap():
                 return self._pause("stuck", None)
             if not accepts_input(f.phase):
                 self._skip()

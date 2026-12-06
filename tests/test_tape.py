@@ -311,3 +311,10 @@ def test_tape_real_time_ms_leaves_out_the_gap_across_a_resume():
     recs = [{"type": "decision", "wall_asked": 1000}, {"type": "decision", "wall_asked": 4000},
             {"type": "resume"}, {"type": "decision", "wall_asked": 90000}, {"type": "decision", "wall_asked": 92500}]
     assert tape_real_time_ms(recs) == 3000 + 2500 and tape_real_time_ms([]) == 0
+
+
+def test_raw_records_is_public(tmp_path):
+    from referee.tape import TapeReader, TapeWriter
+    w = TapeWriter(tmp_path / "leg", {"course": "c"}, start_state=b"s")
+    w.append({"type": "rollback", "to_decision": 0, "reason": "x"})
+    assert [r["type"] for r in TapeReader(tmp_path / "leg").raw_records()][-1] == "rollback"

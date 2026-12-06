@@ -129,7 +129,10 @@ class ScreenModel:
         """score: legs won, in seat order. course_points: the minimap's course shape (minimap_points), [] for blank.
         real_time_ms: REAL TIME already played in this leg before now (non-zero when a paused leg resumes)."""
         self.header_label, self.score, self.fps, self.mode = header_label, {"P1": score[0], "P2": score[1]}, fps, mode
-        self.course, self.course_points = course, [list(p) for p in course_points or []]
+        self.course = course
+        self._base_points = {(p[0], p[1]) for p in course_points or []}  # already snapped to cells
+        self._seen_cells: set[tuple[int, int]] = set()  # cells this leg's karts have been in
+        self._points: list[list[int]] | None = None  # the merged, sorted shape; None when it must be rebuilt
         self.left, self.right = ("P2", "P1") if p2.player == CLAUDE and p1.player != CLAUDE else ("P1", "P2")
         self.karts = {s: _Kart() for s in SIDES}
         self.race_time_cs: int | None = None
@@ -142,6 +145,29 @@ class ScreenModel:
         self.frame_index: int | None = None
         self.frame_n: int | None = None
         self.png: bytes | None = None
+
+    @property
+    def course_points(self) -> list[list[int]]:
+        """The minimap's course shape: the tapes' points plus every cell this leg's karts have driven through."""
+        if self._points is None:
+            self._points = [list(p) for p in sorted(self._base_points | self._seen_cells)]
+        return self._points
+
+    @course_points.setter
+    def course_points(self, points) -> None:
+        self._base_points = {(p[0], p[1]) for p in points or []}
+        self._points = None
+
+    def _note_position(self, k: dict) -> None:
+        """Add the kart's grid cell to the course shape the first time a kart is in it (one set lookup a frame)."""
+        x, y = k.get("x"), k.get("y")
+        if x is None or y is None:
+            return
+        cell = (x // MINIMAP_STEP * MINIMAP_STEP, y // MINIMAP_STEP * MINIMAP_STEP)
+        if cell not in self._seen_cells:
+            self._seen_cells.add(cell)
+            if cell not in self._base_points:
+                self._points = None
 
     def asked(self, decision: int, wall_ms: int) -> None:
         if self._last_asked_ms is not None:
@@ -170,6 +196,7 @@ class ScreenModel:
             self.race_time_cs, self.laps_total = facts["race_time_cs"], facts["laps_total"]
             for side in SIDES:
                 self.karts[side].update(facts[side.lower()], facts["race_time_cs"])
+                self._note_position(facts[side.lower()])
 
     def skipped(self, n: int, png: bytes) -> None:
         self.frame(n, png, None, {})

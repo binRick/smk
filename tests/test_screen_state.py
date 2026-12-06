@@ -212,3 +212,16 @@ def test_battle_facts_show_balloons_and_no_laps():
     assert s["karts"]["P1"]["lap"] is None and s["karts"]["P1"]["splits"] == s["karts"]["P2"]["splits"] == []
     assert s["course"]["laps_total"] is None
     json.dumps(s)
+
+
+def test_minimap_grows_with_the_karts_own_positions():
+    m = model(course="donut_plains_1")  # the first leg of a course: no tapes, so no shape yet
+    assert m.state()["course"]["points"] == []
+    m.frame(1, PNG, 0, {}, facts(10, kart(x=100, y=200), kart(x=300, y=-5)))
+    m.frame(2, PNG, 0, {}, facts(11, kart(x=103, y=205), kart(x=300, y=-5)))  # same cells: nothing new
+    assert m.state()["course"]["points"] == [[96, 200], [296, -8]]
+    m.frame(3, PNG, 0, {}, facts(12, kart(x=120, y=200), kart(x=300, y=-5)))
+    assert m.state()["course"]["points"] == [[96, 200], [120, 200], [296, -8]]
+    m.skipped(4, PNG)  # a skipped frame has no facts
+    m.course_points = [[0, 0]]  # the tapes' shape arrives late: merged, not replacing
+    assert m.state()["course"]["points"] == [[0, 0], [96, 200], [120, 200], [296, -8]]

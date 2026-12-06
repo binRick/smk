@@ -137,7 +137,7 @@ class TapeReader:
     def start_state(self) -> bytes:
         return (self.dir / "start.state").read_bytes()
 
-    def _raw_records(self) -> list[dict]:
+    def raw_records(self) -> list[dict]:
         """Every complete record: the file up to its last LF, as TapeWriter keeps it on reopening. Anything after
         the last LF is a record torn by a crash (cut anywhere, even inside a UTF-8 character) and is not read."""
         path = self.dir / "records.jsonl"
@@ -146,7 +146,7 @@ class TapeReader:
 
     def effective_records(self) -> list[dict]:
         out: list[dict] = []
-        for r in self._raw_records():
+        for r in self.raw_records():
             if r["type"] == "rollback":
                 k = r["to_decision"]
                 cut = next((i + 1 for i, x in enumerate(out) if x["type"] == "decision" and x["decision"] == k), 0)
@@ -240,7 +240,7 @@ def strip_sentences(src: Path, dst: Path) -> None:
         if shot and (src / shot).is_file() and Path(shot).parent == Path("frames"):
             shutil.copy2(src / shot, dst / shot)
     out = []
-    for r in TapeReader(src)._raw_records():
+    for r in TapeReader(src).raw_records():
         for ans in (r.get("answers") or {}).values():
             for key in ("say", "raw"):
                 if key in ans:

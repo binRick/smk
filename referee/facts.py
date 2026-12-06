@@ -1,8 +1,13 @@
 """What the referee knows about the race or battle, as plain types, and read_facts, which reads them from work RAM."""
+import logging
 import tomllib
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from pathlib import Path
+
+
+log = logging.getLogger(__name__)
+_warned_phases: set[str] = set()  # unknown phase names already warned about
 
 
 class Phase(str, Enum):
@@ -200,9 +205,12 @@ def read_facts(ram: bytes, mode: str, course: str, ram_map: RamMap | None = None
     p1, p2 = _kart(ram, m, "p1", race), _kart(ram, m, "p2", race)
     if p1.finished or p2.finished or 0 in (p1.balloons, p2.balloons):
         phase = Phase.OVER
-    elif m["phase"].name(ram) == "countdown":
+    elif (phase_name := m["phase"].name(ram)) == "countdown":
         phase = Phase.COUNTDOWN
     else:
+        if phase_name.startswith("unknown:") and phase_name not in _warned_phases:  # safe default, but say so once
+            _warned_phases.add(phase_name)
+            log.warning("unknown phase byte (%s): treated as RACING", phase_name)
         phase = Phase.RACING
     time_cs = m["time_min"].value(ram) * 6000 + m["time_s"].value(ram) * 100 + m["time_cs"].value(ram)
     return Facts(mode, course, m.laps_total if race else None, time_cs, phase, p1, p2)

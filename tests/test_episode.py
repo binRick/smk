@@ -179,3 +179,17 @@ def _entry(no, p1, winner, t=9000, mode="race"):
     r = LegResult(f"x-leg{no}", "complete", winner, "finished", {"P1": t, "P2": t}, {"P1": True, "P2": False}, bal, 5, None, None)
     from dataclasses import asdict
     return {"leg_id": r.leg_id, "leg_no": no, "P1": p1, "P2": p2, "result": asdict(r)}
+
+
+def test_scoreboard_survives_a_bad_episode_json(cfg, tmp_path):
+    cfg = dataclasses.replace(cfg, episodes=[EpisodeDef(1, "race", "mario_circuit_1"), EpisodeDef(2, "race", "donut_plains_1"),
+                                             EpisodeDef(3, "battle", "battle_course_1")])
+    _write_episode(cfg, tmp_path, 1, [_entry(1, C, "P1", t=9000), _entry(2, G, "P2", t=9000)])
+    (tmp_path / "ep2").mkdir()
+    (tmp_path / "ep2" / "episode.json").write_text('{"format": 2, "no"')  # truncated
+    (tmp_path / "ep3").mkdir()
+    (tmp_path / "ep3" / "episode.json").write_text('{"format": 0}')  # an old format
+    sb = series_scoreboard(cfg, tmp_path)
+    assert [e["status"] for e in sb["episodes"]] == ["complete", "error", "error"]
+    assert "JSONDecodeError" in sb["episodes"][1]["error"] and "EpisodeFormatError" in sb["episodes"][2]["error"]
+    assert sb["won"][C] == 1
