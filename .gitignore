@@ -1,0 +1,14 @@
+*.smc
+*.sfc
+*.state
+*.state.z
+cores/
+states/
+tapes/
+renders/
+.superpowers/
+.venv/
+__pycache__/
+node_modules/
+*.egg-info/
+.pytest_cache/

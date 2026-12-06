@@ -1,0 +1,85 @@
+[rom]
+path = "~/Downloads/Super Mario Kart.zip"
+sha1 = "47e103d8398cf5b7cbb42b95df3a3c270691163b"
+
+[core]
+path = "cores/snes9x_libretro.dylib"
+sha1 = "47fae4d34f91098d202aefc4daa208e578ced86f"
+
+[rules]
+frames_per_decision = 12
+answer_timeout_s = 20
+down_after_failures = 10
+say_max_chars = 200
+finish_cap_frames = 3600    # 60 s after the first kart finishes
+race_cap_frames = 28800     # 8 min of race time
+battle_cap_frames = 10800   # 3 min
+
+[dirs]
+states = "states"
+start_states = "states"
+tapes = "tapes"
+renders = "renders"
+shots = "/Users/Shared/smk-shots"  # players' screenshots, readable by the player users
+
+[players.claude]
+ai = "CLAUDE"
+model = "claude-opus-5-5"
+effort = "low"
+dir = "/Users/smkclaude/workspace/players/claude"
+run_as = "smkclaude"
+
+[players.chatgpt]
+ai = "CHATGPT"
+model = "gpt-6.2-astra"
+effort = "low"
+dir = "/Users/smkchatgpt/workspace/players/chatgpt"
+run_as = "smkchatgpt"
+
+[screen]
+host = "127.0.0.1"
+port = 8778
+
+[video]
+width = 1920
+height = 1080
+
+[[series.episodes]]
+no = 1
+mode = "race"
+course = "mario_circuit_1"
+
+[[series.episodes]]
+no = 2
+mode = "race"
+course = "donut_plains_1"
+
+[[series.episodes]]
+no = 3
+mode = "race"
+course = "ghost_valley_1"
+
+[[series.episodes]]
+no = 4
+mode = "race"
+course = "bowser_castle_1"
+
+[[series.episodes]]
+no = 5
+mode = "battle"
+course = "battle_course_1"
+
+[[series.episodes]]
+no = 6
+mode = "battle"
+course = "battle_course_2"
+
+[[series.episodes]]
+no = 7
+mode = "battle"
+course = "battle_course_3"
+
+[[series.episodes]]
+no = 8
+mode = "battle"
+course = "battle_course_4"
