@@ -32,7 +32,8 @@ hits, overtakes).
 
 - Grand Prix, Time Trial, 1-player modes and CPU karts. Courses beyond the Mushroom Cup (they can be later episodes
   with no code change beyond a menu script and a course id).
-- Narration, editing and uploading the videos. That is a later step that uses this project's output.
+- Narration, editing and uploading the videos. That is a later step that uses this project's output. When it
+  comes, narration uses the user's **mario-voice** skill (decided by the user 2026-12-05).
 - Distributing the ROM. It never goes in the repo.
 - Changing `../mk`. Nothing there is touched (its referee is signed off at a fixed commit).
 
