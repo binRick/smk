@@ -104,7 +104,9 @@ class _Kart:
 
     def update(self, k: dict, race_time_cs: int) -> None:
         lap, was = k["lap"], self.facts["lap"]
-        if was is None:  # the first facts seen: lap 1 started at 0; a later lap's start is unknown
+        if lap is None:  # Battle: no laps, so no splits
+            pass
+        elif was is None:  # the first facts seen: lap 1 started at 0; a later lap's start is unknown
             self.splits = [None] * max(0, lap - 1)
             self.lap_start = 0 if lap == 1 else None
         elif lap > was:

@@ -4,7 +4,7 @@ holding line, spark, stats) moves between the three, or if a sentence card runs 
 
     uv run python -m tests.visual.shoot_fixture
 
-Writes renders/qa/decision6.png (fixture mode), renders/qa/decision6-thinking.png and renders/qa/decision6-long.png
+Also shoots a Battle fixture (balloons, no laps). Writes renders/qa/decision6.png and renders/qa/battle.png (fixture mode), renders/qa/decision6-thinking.png and renders/qa/decision6-long.png
 (capture mode, via mkRender).
 """
 import copy
@@ -64,6 +64,10 @@ def main() -> None:
             page.wait_for_selector("body[data-ready='1']")
             page.screenshot(path=str(OUT / "decision6.png"))
             boxes["decision6"] = page.evaluate(BOXES_JS, FIXED)
+            page.goto(server.page_url("mode=fixture&f=fixtures/battle.json"))
+            page.wait_for_selector("body[data-ready='1']")
+            page.screenshot(path=str(OUT / "battle.png"))
+            boxes["battle"] = page.evaluate(BOXES_JS, FIXED)
 
             page.goto(server.page_url("mode=capture"))
             page.wait_for_function("typeof window.mkRender === 'function'")

@@ -183,11 +183,11 @@ function mapHtml(points, karts, order) {
   const dots = order.map(p => karts[p.side]).filter(k => k && k.x !== null && k.x !== undefined).reverse() // left on top
     .map(k => `<circle cx="${k.x}" cy="${k.y}" r="44" fill="${esc(k.color)}" stroke="#07090c" stroke-width="14"/>`).join("");
   return `<svg viewBox="0 0 ${MAP_SIZE} ${MAP_SIZE}" xmlns="http://www.w3.org/2000/svg">`
-    + (cells ? `<path d="${cells}" fill="#3a4452"/>` : `<text x="512" y="530" text-anchor="middle" font-size="64" fill="#3a4350" font-family="Avenir Next,sans-serif" letter-spacing="8">NO MAP YET</text>`)
+    + (cells ? `<path d="${cells}" fill="#3a4452"/>` : `<text x="512" y="990" text-anchor="middle" font-size="64" fill="#3a4350" font-family="Avenir Next,sans-serif" letter-spacing="8">NO MAP YET</text>`)
     + dots + "</svg>";
 }
 
-function kartHtml(p, k, course) {
+export function kartHtml(p, k, course) {
   const item = k.item ? k.item.replace(/_/g, " ").toUpperCase() : "—"; // "roulette" while the item box spins
   const head = `<div class="kh"><span class="cond">${esc(p.driver_label)}</span><span class="who2">${esc(p.ai)}</span></div>`;
   if (k.balloons !== null && k.balloons !== undefined) {

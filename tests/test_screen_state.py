@@ -200,3 +200,15 @@ def test_tape_real_time_matches_the_model():
         elif r["type"] == "decision":
             m.asked(1, r["wall_asked"])
     assert tape_real_time_ms(recs) == m.real_ms == 6000 and tape_real_time_ms([]) == 0
+
+
+def test_battle_facts_show_balloons_and_no_laps():
+    m = model()
+    bk = lambda **kw: kart(lap=None, place=None, coins=None, **kw)
+    m.frame(1, PNG, 0, {}, facts(0, bk(balloons=3), bk(driver="luigi", balloons=3), mode="battle"))
+    m.frame(2, PNG, 1, {}, facts(500, bk(balloons=3, item="red_shell"), bk(driver="luigi", balloons=2), mode="battle"))
+    s = m.state()
+    assert (s["karts"]["P1"]["balloons"], s["karts"]["P2"]["balloons"]) == (3, 2)
+    assert s["karts"]["P1"]["lap"] is None and s["karts"]["P1"]["splits"] == s["karts"]["P2"]["splits"] == []
+    assert s["course"]["laps_total"] is None
+    json.dumps(s)

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mergeSegments, holdingText, sparkHeights, formatReal, formatRaceTime, ordinal, pendingSeconds } from "../model.mjs";
 import { controllerSvg } from "../controller.mjs";
+import { kartHtml } from "../render.mjs";
 
 const twelve = (a, b) => [...Array(6)].map(() => a).concat([...Array(6)].map(() => b));
 
@@ -38,4 +39,13 @@ test("controller is the SMK mapping", () => {
   assert.match(s, /data-btn="Y"[^>]*class="btn on"/);
   for (const t of [">ACCEL<", ">BRAKE<", ">ITEM<", "R · HOP"]) assert.ok(s.includes(t), t);
   for (const t of ["BLOCK", "PUNCH", "KICK"]) assert.ok(!s.includes(t), t);
+});
+
+test("battle kart card shows balloons, not laps", () => {
+  const p = { driver_label: "MARIO", ai: "CLAUDE" };
+  const k = { lap: null, place: null, coins: null, item: "red_shell", balloons: 2, finished: false };
+  const s = kartHtml(p, k, { laps_total: null });
+  assert.equal((s.match(/<i class="on">/g) || []).length, 2);
+  assert.equal((s.match(/<i>/g) || []).length, 1);
+  assert.ok(s.includes("RED SHELL") && s.includes("balloons") && !s.includes(">lap<"));
 });
