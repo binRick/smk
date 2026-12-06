@@ -4,6 +4,8 @@ import asyncio
 import hashlib
 import logging
 import os
+import re
+import subprocess
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -128,13 +130,52 @@ def player_hash(folder: Path) -> str:
     return h.hexdigest()
 
 
-def _seat_hash(spec: str, cfg: Config) -> str | None:
-    """player_hash of a seat's folder; None for a dummy, or for a folder the referee's user cannot read (a run_as
-    player's folder can be closed to the operator)."""
+# player_hash as a stand-alone program, for a folder only its run_as user can read: the system Python, isolated (-I:
+# no environment, no user site, not the script's folder), runs this fixed text as that user. Nothing in the player's
+# folder is imported or run. test_run_as_hash_matches_player_hash keeps the two the same.
+HASH_PROGRAM = r"""
+import hashlib, sys
+from pathlib import Path
+folder = Path(sys.argv[1])
+ignored = {"logs", "__pycache__", ".git"}
+h = hashlib.sha1()
+for p in sorted(p for p in folder.rglob("*") if p.is_file() and not ignored & set(p.relative_to(folder).parts[:-1])):
+    data = p.read_bytes()
+    h.update(f"{p.relative_to(folder).as_posix()}\0{len(data)}\0".encode())
+    h.update(data)
+print(h.hexdigest())
+"""
+SYSTEM_PYTHON = "/usr/bin/python3"
+HASH_TIMEOUT_S = 120.0
+
+
+def run_as_hash_command(user: str, folder: Path) -> list[str]:
+    """player_hash of folder, computed as user (allowed by the sudoers rule ops/setup-player-users.sh installs)."""
+    return ["sudo", "-n", "-u", user, SYSTEM_PYTHON, "-I", "-c", HASH_PROGRAM, str(folder)]
+
+
+def _seat_hash(spec: str, cfg: Config, run=subprocess.run) -> str | None:
+    """player_hash of a seat's folder; None for a dummy or when it cannot be worked out. A configured player with
+    run_as is hashed as its own user (its folder is closed to the operator), with run_as_hash_command; run is the
+    subprocess runner (tests pass a fake)."""
     if spec.startswith("dummy:"):
         return None
+    folder = (cfg.root / Path(spec).expanduser()).resolve()
+    user = player_run_as(spec, cfg)
+    if user:
+        try:
+            p = run(run_as_hash_command(user, folder), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=HASH_TIMEOUT_S)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            log.warning("player_hash of %s as %s: %s", spec, user, e)
+            return None
+        out = p.stdout.strip()
+        if p.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", out):
+            log.warning("player_hash of %s as %s failed (exit %s): %s", spec, user, p.returncode, p.stderr.strip())
+            return None
+        return out
     try:
-        return player_hash((cfg.root / Path(spec).expanduser()).resolve())
+        return player_hash(folder)
     except OSError as e:
         log.warning("player_hash of %s: %s", spec, e)
         return None

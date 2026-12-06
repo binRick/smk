@@ -1,4 +1,4 @@
-"""Referee command line: doctor, boot, practice, episode, resume, series, strip-sentences, shot, ramsearch."""
+"""Referee command line: doctor, boot, practice, episode, resume, series, strip-sentences, workspace, shot, ramsearch."""
 import hashlib
 import os
 import shutil
@@ -236,7 +236,42 @@ def series_cli(argv: list[str]) -> int:
     return 0
 
 
+def workspace_cli(argv: list[str]) -> int:
+    import argparse
+
+    from referee.workspaces import SIDES, add_training_tapes, make_workspace
+
+    ap = argparse.ArgumentParser(prog="python -m referee workspace")
+    ap.add_argument("--side", required=True, choices=SIDES)
+    ap.add_argument("--dest", required=True, type=Path)
+    ap.add_argument("--tapes", nargs="*", type=Path, default=[], help="leg tapes to copy in with the sentences removed")
+    a = ap.parse_args(argv)
+    dest = a.dest.expanduser().resolve()
+    if (dest / "BRIEF.md").exists():  # an existing workspace: only add tapes, never touch the player's work
+        if not (dest / "players" / a.side).is_dir():
+            print(f"{dest} is not the {a.side} workspace", file=sys.stderr)
+            return 1
+        if not a.tapes:
+            print(f"{dest} already exists; pass --tapes to add training tapes to it", file=sys.stderr)
+            return 1
+        try:
+            add_training_tapes(dest, a.tapes)
+        except FileExistsError as e:
+            print(f"cannot add tapes: {e}", file=sys.stderr)
+            return 1
+    else:
+        try:
+            make_workspace(Path(__file__).resolve().parent.parent, a.side, dest, a.tapes)
+        except FileExistsError as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 1
+    print(dest)
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["workspace"]:
+        return workspace_cli(argv[1:])
     if argv[:1] == ["doctor"]:
         return doctor()
     if argv[:1] == ["boot"]:
@@ -263,7 +298,7 @@ def main(argv: list[str]) -> int:
         strip_sentences(Path(argv[1]), Path(argv[2]))
         return 0
     print("usage: python -m referee doctor | boot | practice ... | episode N ... | resume DIR | series ... "
-          "| strip-sentences SRC DST | shot ... | ramsearch ...", file=sys.stderr)
+          "| strip-sentences SRC DST | workspace --side S --dest DIR [--tapes ...] | shot ... | ramsearch ...", file=sys.stderr)
     return 2
 
 

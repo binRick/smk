@@ -5,6 +5,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -257,6 +258,71 @@ def test_player_hash_covers_paths_and_bytes_and_ignores_logs_caches_and_git(tmp_
     assert renamed != h and (folder / "other.md").read_text() == "fixed course notes"
     (folder / "other.md").write_text("fixed course notes!")
     assert player_hash(folder) != renamed
+
+
+def _tricky_player(folder: Path) -> Path:
+    player_folder(folder)
+    for name, data in {"logs/P1.log": "x", "__pycache__/a.pyc": "x", ".git/HEAD": "x", "sub/deep/notes.md": "notes",
+                       "sub/logs/kept.txt": "a file in logs/ below the top is still left out", "ü n i.txt": "é",
+                       "empty": ""}.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(data)
+    return folder
+
+
+def test_run_as_hash_program_matches_player_hash(tmp_path):
+    folder = _tricky_player(tmp_path / "p")
+    out = subprocess.run([sys.executable, "-I", "-c", leg_mod.HASH_PROGRAM, str(folder)], capture_output=True,
+                         text=True, check=True).stdout.strip()
+    assert out == player_hash(folder)
+
+
+def _run_as_cfg(cfg, folder: Path):
+    from referee.config import PlayerInfo
+
+    players = {"claude": PlayerInfo("CLAUDE", "m", "low", folder.resolve(), "smkclaude")}
+    return dataclasses.replace(cfg, players=players)
+
+
+def test_seat_hash_of_a_run_as_player_is_computed_as_its_user(cfg, tmp_path):
+    folder = _tricky_player(tmp_path / "players" / "claude")
+    calls = []
+
+    def fake_sudo(cmd, **kw):  # runs what sudo would run, as us, with this test's Python as the system Python
+        calls.append(cmd)
+        assert cmd[:5] == ["sudo", "-n", "-u", "smkclaude", leg_mod.SYSTEM_PYTHON] and cmd[5:7] == ["-I", "-c"]
+        return subprocess.run([sys.executable, *cmd[5:]], **kw)
+
+    got = leg_mod._seat_hash(str(folder), _run_as_cfg(cfg, folder), run=fake_sudo)
+    assert got == player_hash(folder) and len(calls) == 1
+    assert calls[0] == leg_mod.run_as_hash_command("smkclaude", folder.resolve())
+    assert calls[0][-1] == str(folder.resolve()) and calls[0][-2] == leg_mod.HASH_PROGRAM
+
+
+@pytest.mark.parametrize("outcome", ["exit", "garbage", "oserror", "timeout"])
+def test_seat_hash_of_a_run_as_player_is_none_when_it_cannot_be_worked_out(cfg, tmp_path, outcome):
+    folder = player_folder(tmp_path / "players" / "claude")
+
+    def fake_sudo(cmd, **kw):
+        if outcome == "oserror":
+            raise OSError("no sudo")
+        if outcome == "timeout":
+            raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
+        if outcome == "exit":
+            return subprocess.CompletedProcess(cmd, 1, "", "sudo: a password is required")
+        return subprocess.CompletedProcess(cmd, 0, "not a hash\n", "")
+
+    assert leg_mod._seat_hash(str(folder), _run_as_cfg(cfg, folder), run=fake_sudo) is None
+
+
+def test_seat_hash_of_a_local_player_does_not_use_sudo(cfg, tmp_path):
+    folder = player_folder(tmp_path / "p")
+
+    def no_sudo(cmd, **kw):
+        raise AssertionError("a folder the operator can read is hashed in place")
+
+    assert leg_mod._seat_hash(str(folder), cfg, run=no_sudo) == player_hash(folder)
+    assert leg_mod._seat_hash("dummy:idle", cfg, run=no_sudo) is None
 
 
 # --- the tape ----------------------------------------------------------------------------------------------------
