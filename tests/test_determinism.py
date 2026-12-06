@@ -35,6 +35,24 @@ def test_power_on_runs_identically(emu):
     assert a == b and len(set(a)) > 50
 
 
+def test_cold_boots_in_two_processes_agree(cfg):
+    """Cores are process-global, so two fresh emulators means two fresh processes."""
+    import json
+    import subprocess
+    import sys
+
+    code = (
+        "import json; from tests.test_determinism import script, run, FRAMES\n"
+        "from referee.config import load_config; from referee.emulator import Emulator\n"
+        "e = Emulator(load_config()); print(json.dumps(run(e, script(FRAMES))))\n")
+    outs = []
+    for _ in range(2):
+        r = subprocess.run([sys.executable, "-c", code], cwd=cfg.root, capture_output=True, text=True, timeout=300)
+        assert r.returncode == 0, r.stderr
+        outs.append(json.loads(r.stdout.strip().splitlines()[-1]))
+    assert outs[0] == outs[1] and len(set(outs[0])) > 50
+
+
 def test_state_roundtrip_mid_run(emu):
     emu.power_on()
     sc = script(FRAMES)
