@@ -106,6 +106,10 @@ The full rules, including caps, pauses and resumes, are in [`rules/RULES.md`](ru
 
 ## 🗺️ Status
 
+A separate **GPT-6.2 Astra vs GPT-6.2 Sol exhibition** is being recorded while Claude is unavailable. Both use the
+same operator-written adapter and prompt, with sixty-second legs and swapped seats. This is separate from the
+Claude series below; see [the exhibition format](rules/EXHIBITION.md) and [the shared player](players/codex/README.md).
+
 | Stage | |
 |---|---|
 | 1. Referee, tapes, replay, video, live screen, analysis | ✅ |

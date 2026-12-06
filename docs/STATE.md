@@ -4,7 +4,22 @@ Updated 2026-12-06.
 
 ## Where things stand
 
-**Stage 1 (referee, no AI) is complete** and on `main` (pushed to origin).
+**Stage 1 (referee) is complete. An Astra vs Sol exhibition is now authorized and being recorded.**
+
+- Claude is unavailable until Tuesday; the original Claude vs ChatGPT series remains separate.
+- `rules/EXHIBITION.md` fixes the replacement format: GPT-6.2 Astra vs GPT-6.2 Sol, low effort, common neutral
+  adapter/prompt, 12-frame decisions, 20-second replies, 60-second race/battle caps, swapped seats.
+- Player accounts and shared assets are provisioned. Both player accounts can use the existing Codex subscription.
+- `players/codex/` is the common adapter; it preserves model-selected buttons, refuses model fallback and rejects
+  tool requests. A pilot produced 100 valid replies before an unrelated unit-test cleanup killed one player.
+  That test isolation bug is fixed in commit 3211bc2. The pilot is practice, not scored.
+- Checks: 450 Python tests passed with video tests deselected, plus 17 screen tests; the isolation regression and
+  new player tests also passed after the fix. The first 600 pilot frames were replay-verified and exported.
+- Operator-only run state and media: `~/smk-operator/astra-sol/`. Config `exhibition.toml` leaves `smk.toml` unchanged.
+- User goal: create and publish narrated YouTube videos and Shorts from actual exhibition footage. The earlier
+  situation Shorts were scripted tests and are scheduled separately. User delegated thumbnail choices.
+- Encoding runs on mini; emulator/replay runs here. `scripts/export-exhibition.py` verifies while exporting native
+  footage plus the actual broadcast timeline, so edits can retain model explanations without slow per-frame browsers.
 
 - Python suite: 450 passing. Screen tests (`node --test screen/tests`): 17 passing.
 - Spec: `docs/superpowers/specs/2026-12-05-smk-ai-race-design.md`
@@ -37,7 +52,7 @@ Updated 2026-12-06.
 - Battle Courses 2–4 have not been played to a finish. Mario losing balloons hasn't been seen.
 - Some kart states come from Data Crystal and were never seen in play: lava and water falls, spinning out to the right.
 - Rendering a full 8-minute race takes about 59 minutes.
-- `ops/setup-player-users.sh` (users `smkclaude` and `smkchatgpt`) is written but has not been run.
+- `ops/setup-player-users.sh` has now provisioned users `smkclaude` and `smkchatgpt`.
   It grants NOPASSWD: ALL as those users, which is broader than needed.
 - Minor tidy-ups were deferred: weak assertions in the smoke tests, a few untested CLI success paths, and no ruff in the dev dependencies.
 

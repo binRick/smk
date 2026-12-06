@@ -12,3 +12,4 @@ __pycache__/
 node_modules/
 *.egg-info/
 .pytest_cache/
+players/codex/settings.json
