@@ -25,25 +25,18 @@ def emu(cfg):
     e.close()
 
 
-def _start_state(cfg, p1: str, p2: str) -> bytes:
-    from referee.menus import start_state_path
-
-    path = start_state_path(cfg, p1, p2)
-    if not path.exists():
-        pytest.skip(f"{path.name} missing (make it with: uv run python -m referee boot)")
-    return path.read_bytes()
-
-
 @pytest.fixture(scope="session")
-def start_ss(cfg):
-    """Start state, round-1 intro: P1 Scorpion vs P2 Sub-Zero."""
-    return _start_state(cfg, "scorpion", "subzero")
+def start_state(cfg):
+    """start_state(course) -> the official start state of that course (skips the test when it is missing)."""
+    from referee.menus import COURSES, start_state_path
 
+    def load(course: str) -> bytes:
+        path = start_state_path(cfg, COURSES[course], course)
+        if not path.exists():
+            pytest.skip(f"{path.name} missing (make it with: uv run python -m referee boot)")
+        return path.read_bytes()
 
-@pytest.fixture(scope="session")
-def start_zs(cfg):
-    """Start state, round-1 intro: P1 Sub-Zero vs P2 Scorpion."""
-    return _start_state(cfg, "subzero", "scorpion")
+    return load
 
 
 @pytest.fixture
