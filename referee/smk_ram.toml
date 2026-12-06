@@ -1,0 +1,193 @@
+# Work-RAM map for Super Mario Kart (USA), SNES, headerless SHA-1 47e103d8398cf5b7cbb42b95df3a3c270691163b.
+# Offsets index the 128 KB work RAM from retro_get_memory_data (offset 0x10c1 is 7E:10C1).
+# Values are little-endian. encoding: "bin" (plain number), "bcd", or "digits" (one decimal digit per
+# width-sized cell, most significant first). signed = true reads two's complement.
+# Found with the ramsearch dev tool and scripted runs from states/start-*.state, each checked against screenshots
+# (Task 4 report). Each kart has a 0x100-byte record: P1 at 0x1000, P2 at 0x1100.
+
+# Match Race is 5 laps.
+laps_total = 5
+# Lap counter value on the starting grid: the karts start just behind the line, so it reads 127 until they cross
+# it. Crossing the line makes it 128 (lap 1); 132 is lap 5 and 133 means the kart has finished.
+lap_base = 127
+# Balloons each kart starts a battle with (three, seen on screen).
+battle_balloons = 3
+
+# The game state: 4 from the start state through the countdown (Lakitu's lights), 6 from GO, the same frame the
+# race clock starts (frame 307 after the start state on every course). It stays 6 after the race or battle is
+# decided (the WON / LOST screen): read_facts decides OVER from the karts.
+[phase]
+offset = 0x003a
+width = 1
+map = { "4" = "countdown", "6" = "racing" }
+
+# The race clock, BCD: minutes, seconds, hundredths. It starts at GO in races and battles alike. The HUD shows it
+# a frame or two late. After the race is decided the HUD freezes but this clock keeps running.
+[time_min]
+offset = 0x0104
+width = 1
+encoding = "bcd"
+
+[time_s]
+offset = 0x0102
+width = 1
+encoding = "bcd"
+
+[time_cs]
+offset = 0x0101
+width = 1
+encoding = "bcd"
+
+# Driver ids (the game's own numbering). Only the two used here were checked.
+[p1_driver]
+offset = 0x1012
+width = 1
+map = { "0" = "mario", "2" = "luigi" }
+
+[p2_driver]
+offset = 0x1112
+width = 1
+map = { "0" = "mario", "2" = "luigi" }
+
+# Position on the course map in pixels: x grows east (right on the map), y grows south. Driving forward off the
+# Mario Circuit 1 grid lowers y; turning left from there lowers x.
+[p1_x]
+offset = 0x1018
+width = 2
+
+[p1_y]
+offset = 0x101c
+width = 2
+
+[p2_x]
+offset = 0x1118
+width = 2
+
+[p2_y]
+offset = 0x111c
+width = 2
+
+# Facing, a full turn in 65536 steps, clockwise from north: 0 north, 16384 east, 32768 south, 49152 west.
+# Steering left lowers it. The race grid faces north (0); in a battle P2 starts facing P1, south (32768).
+[p1_heading]
+offset = 0x102a
+width = 2
+
+[p2_heading]
+offset = 0x112a
+width = 2
+
+# Speed along the kart's facing: 0 standing; about 950 at full speed after a rocket start.
+[p1_speed]
+offset = 0x10ea
+width = 2
+signed = true
+
+[p2_speed]
+offset = 0x11ea
+width = 2
+signed = true
+
+# Lap counter (see lap_base). It goes back down if a kart drives back over the line the wrong way.
+[p1_lap]
+offset = 0x10c1
+width = 1
+
+[p2_lap]
+offset = 0x11c1
+width = 1
+
+# Place: 0 first, 2 second (the big 1 / 2 on each half of the screen).
+[p1_place]
+offset = 0x1040
+width = 1
+
+[p2_place]
+offset = 0x1140
+width = 1
+
+# Coins, as on the HUD (x03 at the start; it can pass 10: x19 seen). Lost when hit or rescued.
+[p1_coins]
+offset = 0x0e00
+width = 1
+
+[p2_coins]
+offset = 0x0e02
+width = 1
+
+# Item id: what is in the item box. Matched one by one to the item box on screen while the roulette spins.
+# Feather (1) is only in the battle roulette.
+[p1_item]
+offset = 0x0d70
+width = 1
+map = { "0" = "mushroom", "1" = "feather", "2" = "star", "3" = "banana", "4" = "green_shell", "5" = "red_shell", "6" = "boo", "7" = "coin", "8" = "lightning" }
+
+[p2_item]
+offset = 0x0d72
+width = 1
+map = { "0" = "mushroom", "1" = "feather", "2" = "star", "3" = "banana", "4" = "green_shell", "5" = "red_shell", "6" = "boo", "7" = "coin", "8" = "lightning" }
+
+# Item box state: 0 empty, 0xa0 the roulette spinning, 0x80 the roulette stopping on its item, 0xc0 the item is
+# held and the item button uses it (back to 0).
+[p1_item_box]
+offset = 0x0d71
+width = 1
+map = { "0" = "empty", "160" = "roulette", "128" = "roulette", "192" = "held" }
+
+[p2_item_box]
+offset = 0x0d73
+width = 1
+map = { "0" = "empty", "160" = "roulette", "128" = "roulette", "192" = "held" }
+
+# Balloons left in a battle, once the kart has lost one. Until then the game keeps a placeholder 1 here (the
+# kart has 3): each pop sets it from the balloons left (3 -> 2 -> 1 -> 0). 0 ends the battle (WON / LOST).
+[p1_balloons]
+offset = 0x0d4c
+width = 1
+
+[p2_balloons]
+offset = 0x0d4e
+width = 1
+
+# 0 until the kart's first lost balloon in a battle, then 4 for the rest of it (seen after shell and banana hits;
+# using a mushroom, star, feather, boo, banana or either shell leaves it at 0). read_facts uses it to read the
+# placeholder above as 3 balloons.
+[p1_popped]
+offset = 0x0fc0
+width = 1
+
+[p2_popped]
+offset = 0x0fc2
+width = 1
+
+# Kart movement state: 0 on the ground, 2 in the air (a hop: 17 frames), 4 falling off the course (6 lava and 8
+# deep water, unseen here), 12 waiting for Lakitu, 14 Lakitu putting the kart back on the course.
+[p1_motion]
+offset = 0x10a0
+width = 1
+map = { "0" = "driving", "2" = "airborne", "4" = "fallen", "6" = "fallen", "8" = "fallen", "12" = "rescued", "14" = "rescued" }
+
+[p2_motion]
+offset = 0x11a0
+width = 1
+map = { "0" = "driving", "2" = "airborne", "4" = "fallen", "6" = "fallen", "8" = "fallen", "12" = "rescued", "14" = "rescued" }
+
+# Hit by a shell: 2 or 3 while the kart tumbles or spins (about 85 frames), 4 for one frame at the end, else 0.
+# Bit 7 is set in the air.
+[p1_hit]
+offset = 0x10e3
+width = 1
+
+[p2_hit]
+offset = 0x11e3
+width = 1
+
+# Skid: 12 spinning on a banana, 16 spun out by drifting too long to the left (14 to the right, unseen here).
+# Other values (2, 18, 22, 28) are drifts and mini-boosts.
+[p1_skid]
+offset = 0x10a6
+width = 1
+
+[p2_skid]
+offset = 0x11a6
+width = 1
