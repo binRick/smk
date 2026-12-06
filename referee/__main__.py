@@ -66,13 +66,40 @@ def _stamp() -> str:
     return time.strftime("%Y%m%d-%H%M%S")
 
 
-def _report(state, episode_dir: Path) -> int:
+def _screen(enabled: bool, port: int | None = None, fallback: bool = False):
+    """The live screen sink, when asked for. It binds 127.0.0.1 only; stop it when the command ends. port overrides
+    smk.toml (0: any free port). With fallback, a busy port gives way to a free one. The printed URL carries the
+    run's access token: the page and its events answer 403 without it."""
+    if not enabled:
+        return None
+    from referee.screen_server import start_screen
+
+    cfg = load_config()
+    try:
+        try:
+            screen = start_screen(cfg, port)
+        except OSError:
+            if not fallback or port == 0:
+                raise
+            screen = start_screen(cfg, 0)
+    except OSError as e:
+        raise SystemExit(f"--screen: cannot start the screen server: {e}")
+    print(f"screen: {screen.server.page_url()}", flush=True)
+    return screen
+
+
+def _add_screen_flags(ap, port_help: str) -> None:
+    ap.add_argument("--screen", action="store_true", help="show the live broadcast screen (prints its URL)")
+    ap.add_argument("--port", type=int, help=port_help)
+
+
+def _report(state, episode_dir: Path, screen_flag: bool = False) -> int:
     """Print how a run ended; exit 2 with the way to resume when a leg is paused."""
     paused = state.paused()
     if paused:
         r = paused["result"]
         print(f"PAUSED {r['leg_id']}: {r.get('paused_reason')} (player: {r.get('paused_player') or 'no player'})")
-        print(f"resume with: uv run python -m referee resume {episode_dir}")
+        print(f"resume with: uv run python -m referee resume {episode_dir}" + (" --screen" if screen_flag else ""))
         return 2
     if state.practice:
         for g in state.legs:
@@ -87,7 +114,7 @@ def _report(state, episode_dir: Path) -> int:
 
 
 def _run(coro_fn, cfg, episode_dir: Path, *args, screen=None) -> int:
-    """Run an episode coroutine. screen is the hook for the live screen sink (None: no screen)."""
+    """Run an episode coroutine with the live screen sink, if any (None: no screen); the screen stops at the end."""
     import asyncio
 
     from referee.player import StalePlayerError
@@ -97,7 +124,10 @@ def _run(coro_fn, cfg, episode_dir: Path, *args, screen=None) -> int:
     except StalePlayerError as e:
         print(f"refused: {e}", file=sys.stderr)
         return 1
-    return _report(state, episode_dir)
+    finally:
+        if screen is not None:
+            screen.close()
+    return _report(state, episode_dir, screen is not None)
 
 
 def practice_cli(argv: list[str]) -> int:
@@ -113,6 +143,7 @@ def practice_cli(argv: list[str]) -> int:
     ap.add_argument("--course", required=True, choices=list(COURSES))
     ap.add_argument("--legs", type=int, default=1)
     ap.add_argument("--out", type=Path)
+    _add_screen_flags(ap, "screen port (default: smk.toml's, or a free one if that is busy; 0: free)")
     a = ap.parse_args(argv)
     if COURSES[a.course] != a.mode:
         print(f"refused: {a.course} is a {COURSES[a.course]} course, not {a.mode}", file=sys.stderr)
@@ -126,7 +157,7 @@ def practice_cli(argv: list[str]) -> int:
         print(f"{out} already holds an episode; resume it instead", file=sys.stderr)
         return 1
     state = practice_state(cfg, a.p1, a.p2, a.mode, a.course, a.legs)
-    return _run(run_episode, cfg, out, state)
+    return _run(run_episode, cfg, out, state, screen=_screen(a.screen, a.port, fallback=True))
 
 
 def episode_cli(argv: list[str]) -> int:
@@ -140,6 +171,7 @@ def episode_cli(argv: list[str]) -> int:
     ap.add_argument("--claude", required=True, help="Claude's player folder ([players.claude] in smk.toml)")
     ap.add_argument("--chatgpt", required=True, help="ChatGPT's player folder ([players.chatgpt] in smk.toml)")
     ap.add_argument("--out", type=Path)
+    _add_screen_flags(ap, "screen port (default: smk.toml's; 0: a free one)")
     a = ap.parse_args(argv)
     cfg = load_config()
     out = (a.out.expanduser() if a.out else cfg.tapes_dir / f"ep{a.no}").resolve()
@@ -153,7 +185,7 @@ def episode_cli(argv: list[str]) -> int:
     except (ValueError, EntrantError, ShotsRootError) as e:  # unknown episode, wrong entrants or screenshot root
         print(f"refused: {e}", file=sys.stderr)
         return 1
-    return _run(run_episode, cfg, out, state)
+    return _run(run_episode, cfg, out, state, screen=_screen(a.screen, a.port))
 
 
 def resume_cli(argv: list[str]) -> int:
@@ -164,6 +196,7 @@ def resume_cli(argv: list[str]) -> int:
 
     ap = argparse.ArgumentParser(prog="python -m referee resume")
     ap.add_argument("episode_dir", type=Path)
+    _add_screen_flags(ap, "screen port (default: smk.toml's; 0: a free one)")
     a = ap.parse_args(argv)
     cfg, episode_dir = load_config(), a.episode_dir.expanduser().resolve()
     try:
@@ -174,7 +207,7 @@ def resume_cli(argv: list[str]) -> int:
     except (OSError, EpisodeFormatError, EntrantError, ShotsRootError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 1
-    return _run(resume_episode, cfg, episode_dir)
+    return _run(resume_episode, cfg, episode_dir, screen=_screen(a.screen, a.port, fallback=state.practice))
 
 
 def series_cli(argv: list[str]) -> int:
