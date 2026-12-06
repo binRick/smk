@@ -11,7 +11,6 @@ frames_per_decision = 12
 answer_timeout_s = 20
 down_after_failures = 10
 say_max_chars = 200
-finish_cap_frames = 3600    # 60 s after the first kart finishes
 race_cap_frames = 28800     # 8 min of race time
 battle_cap_frames = 10800   # 3 min
 

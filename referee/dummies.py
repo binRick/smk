@@ -4,8 +4,10 @@ import json
 import random
 import sys
 import time
+from pathlib import Path
 
 from referee.player import DUMMY_KINDS
+from referee.tape import TapeReader
 
 STEERING = ((), ("left",), ("right",))
 
@@ -32,6 +34,12 @@ def random_reply(n: int, frames: int, rng: random.Random) -> dict:
     return {"decision": n, "frames": out, "say": "Random buttons."}
 
 
+def tape_buttons(leg_dir: Path, side: str) -> dict[int, list[list[str]]]:
+    """The button blocks a side applied, by decision number."""
+    return {r["decision"]: r["applied"][side] for r in TapeReader(leg_dir).effective_records()
+            if r["type"] == "decision" and "frame_hashes" in r}
+
+
 def send(obj) -> None:
     sys.stdout.write((obj if isinstance(obj, str) else json.dumps(obj)) + "\n")
     sys.stdout.flush()
@@ -44,11 +52,16 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--seconds", type=float, default=25.0, help="slow: seconds to sleep before each reply")
     ap.add_argument("--at", type=int, default=1, help="crash: decision number to exit on; quit: to exit after")
     ap.add_argument("--n", type=int, default=None, help="broken: decisions to break (default: all)")
+    ap.add_argument("--tape", help="tape: leg folder to replay")
+    ap.add_argument("--side", choices=("P1", "P2"), help="tape: which side to replay")
     args = ap.parse_args(argv)
+    if args.kind == "tape" and not (args.tape and args.side):
+        ap.error("--kind tape needs --tape and --side")
 
     rng = random.Random(args.seed)
     frames = 12
     broken_left = args.n
+    replay = tape_buttons(Path(args.tape), args.side) if args.kind == "tape" else {}
     for line in sys.stdin:
         msg = json.loads(line)
         kind = msg.get("type")
@@ -63,6 +76,10 @@ def main(argv: list[str] | None = None) -> None:
             send(random_reply(n, frames, rng))
         elif args.kind == "cruise":
             send(cruise(n, frames))
+        elif args.kind == "tape":
+            block = replay.get(n, [])  # by the decision asked for, so a resumed leg picks up where it left off
+            block = [list(f) for f in block] + [[] for _ in range(frames - len(block))]  # a cut last block, padded
+            send({"decision": n, "frames": block, "say": "Replaying tape."})
         elif args.kind == "slow":
             time.sleep(args.seconds)
             send(idle(n, frames))

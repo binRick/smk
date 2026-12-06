@@ -41,7 +41,6 @@ class Config:
     screen_port: int
     video_width: int
     video_height: int
-    finish_cap_frames: int
     race_cap_frames: int
     battle_cap_frames: int
     episodes: list[EpisodeDef]
@@ -86,7 +85,6 @@ def load_config(path: Path | None = None) -> Config:
         screen_port=d["screen"]["port"],
         video_width=d["video"]["width"],
         video_height=d["video"]["height"],
-        finish_cap_frames=d["rules"]["finish_cap_frames"],
         race_cap_frames=d["rules"]["race_cap_frames"],
         battle_cap_frames=d["rules"]["battle_cap_frames"],
         episodes=[EpisodeDef(e["no"], e["mode"], e["course"]) for e in d.get("series", {}).get("episodes", [])],

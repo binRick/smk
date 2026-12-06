@@ -20,7 +20,8 @@ def test_config_resolves_relative_paths():
 
 def test_caps():
     cfg = load_config()
-    assert (cfg.finish_cap_frames, cfg.race_cap_frames, cfg.battle_cap_frames) == (3600, 28800, 10800)
+    assert (cfg.race_cap_frames, cfg.battle_cap_frames) == (28800, 10800)
+    assert not hasattr(cfg, "finish_cap_frames")  # the game ends a Match Race at the first finish
 
 
 def test_eight_episodes_in_order():
