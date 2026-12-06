@@ -28,3 +28,30 @@ from the Claude vs ChatGPT series in RULES.md. It produces real model-driven gam
   says otherwise. Narration distinguishes observations, the models' recorded explanations, and interpretation.
 
 The main RULES.md is unchanged. Its other controller, scoring, isolation and no-assistance rules apply.
+
+## Recorded results — December 6, 2026
+
+| Course / leg | Mario (P1) | Luigi (P2) | Result at the 60-second cap |
+| --- | --- | --- | --- |
+| Mario Circuit 1 / 1 | Astra | Sol | Astra wins; on lap 3 against lap 2 |
+| Mario Circuit 1 / 2 | Sol | Astra | Astra wins; both on lap 1, Astra ahead |
+| Battle Course 1 / 1 | Astra | Sol | Astra wins, 3 balloons to 1 |
+| Battle Course 1 / 2 | Sol | Astra | Sol wins, 3 balloons to 2 |
+
+Astra wins the race exhibition two legs to zero. Neither kart completes five laps. The battle legs split one each;
+Astra wins the existing balloons-popped tie-break, two to one. These results describe this shared prompt and capped
+setup, not general model capability.
+
+Each scored leg retains 327 decisions and 3,922 replay-verified game frames. Across all four legs, the referee
+records 2,613 valid replies, three broken replies, and no late replies. Broken replies receive the normal referee
+policy; the adapter does not repair them. The rendered panels retain those counters.
+
+A host disk-space failure interrupted race leg two near 49 seconds. After clearing rebuildable caches, the referee
+restored its last completed decision and continued the saved game. Both player processes restarted, resetting their
+short in-process history. Each had a broken reply at the same decision after restart. Battle leg two has one further
+broken reply. The other legs ran without a recording restart. No player source, prompt, or model setting changed
+between scored legs.
+
+The [practice first-corner Short](https://youtu.be/xGof1NF3TtI) is separate from these scored results. Narrated race
+and battle edits use the verified tapes, original SMK music/effects, and visible model/seat labels. Thinking waits
+are removed; Shorts label slow-motion replays. Production artifacts and full tapes remain in the operator workspace.
