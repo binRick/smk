@@ -1,13 +1,21 @@
-"""Referee command line: doctor, boot, shot, ramsearch."""
+"""Referee command line: doctor, boot, practice, episode, resume, series, strip-sentences, shot, ramsearch."""
 import hashlib
+import os
 import shutil
 import sys
 from pathlib import Path
 
-from referee.config import load_config
+from referee.config import Config
+from referee.config import load_config as _load_config
 from referee.rom import RomError, load_rom
 
 CHROME = Path("/Applications/Google Chrome.app")
+
+
+def load_config() -> Config:
+    """smk.toml at the repo root, or the file SMK_CONFIG names (a way to run with other settings, such as a short cap)."""
+    path = os.environ.get("SMK_CONFIG")
+    return _load_config(Path(path).expanduser() if path else None)
 
 
 def doctor() -> int:
@@ -52,6 +60,149 @@ def boot() -> int:
     return 0
 
 
+def _stamp() -> str:
+    import time
+
+    return time.strftime("%Y%m%d-%H%M%S")
+
+
+def _report(state, episode_dir: Path) -> int:
+    """Print how a run ended; exit 2 with the way to resume when a leg is paused."""
+    paused = state.paused()
+    if paused:
+        r = paused["result"]
+        print(f"PAUSED {r['leg_id']}: {r.get('paused_reason')} (player: {r.get('paused_player') or 'no player'})")
+        print(f"resume with: uv run python -m referee resume {episode_dir}")
+        return 2
+    if state.practice:
+        for g in state.legs:
+            r = g["result"]
+            print(f"{r['leg_id']}: {r['end']}, winner {r['winner'] or 'none'}")
+        return 0
+    o = state.outcome()
+    a, b = state.entrants
+    verdict = f"{o['winner']} wins" + (f" on {o['tiebreak']}" if o["tiebreak"] else "") if o["winner"] else "a draw"
+    print(f"episode {state.no} over. legs {a} {o['legs_won'][a]}-{o['legs_won'][b]} {b}; {verdict}")
+    return 0
+
+
+def _run(coro_fn, cfg, episode_dir: Path, *args, screen=None) -> int:
+    """Run an episode coroutine. screen is the hook for the live screen sink (None: no screen)."""
+    import asyncio
+
+    from referee.player import StalePlayerError
+
+    try:
+        state = asyncio.run(coro_fn(cfg, episode_dir, *args, screen=screen))
+    except StalePlayerError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 1
+    return _report(state, episode_dir)
+
+
+def practice_cli(argv: list[str]) -> int:
+    import argparse
+
+    from referee.episode import practice_state, run_episode
+    from referee.menus import COURSES
+
+    ap = argparse.ArgumentParser(prog="python -m referee practice")
+    ap.add_argument("--p1", required=True)
+    ap.add_argument("--p2", required=True)
+    ap.add_argument("--mode", required=True, choices=["race", "battle"])
+    ap.add_argument("--course", required=True, choices=list(COURSES))
+    ap.add_argument("--legs", type=int, default=1)
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args(argv)
+    if COURSES[a.course] != a.mode:
+        print(f"refused: {a.course} is a {COURSES[a.course]} course, not {a.mode}", file=sys.stderr)
+        return 1
+    if a.legs < 1:
+        print("refused: --legs must be at least 1", file=sys.stderr)
+        return 1
+    cfg = load_config()
+    out = (a.out.expanduser() if a.out else cfg.tapes_dir / f"practice-{_stamp()}").resolve()
+    if (out / "episode.json").exists():
+        print(f"{out} already holds an episode; resume it instead", file=sys.stderr)
+        return 1
+    state = practice_state(cfg, a.p1, a.p2, a.mode, a.course, a.legs)
+    return _run(run_episode, cfg, out, state)
+
+
+def episode_cli(argv: list[str]) -> int:
+    import argparse
+
+    from referee.episode import episode_state, run_episode
+    from referee.finals import EntrantError, ShotsRootError, verify_finals_entrants, verify_finals_shots_root
+
+    ap = argparse.ArgumentParser(prog="python -m referee episode")
+    ap.add_argument("no", type=int, help="the episode number ([[series.episodes]] in smk.toml)")
+    ap.add_argument("--claude", required=True, help="Claude's player folder ([players.claude] in smk.toml)")
+    ap.add_argument("--chatgpt", required=True, help="ChatGPT's player folder ([players.chatgpt] in smk.toml)")
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args(argv)
+    cfg = load_config()
+    out = (a.out.expanduser() if a.out else cfg.tapes_dir / f"ep{a.no}").resolve()
+    if (out / "episode.json").exists():
+        print(f"{out} already holds an episode; resume it instead", file=sys.stderr)
+        return 1
+    try:
+        state = episode_state(cfg, a.no, a.claude, a.chatgpt)
+        verify_finals_entrants(cfg, a.claude, a.chatgpt)
+        verify_finals_shots_root(cfg, out)
+    except (ValueError, EntrantError, ShotsRootError) as e:  # unknown episode, wrong entrants or screenshot root
+        print(f"refused: {e}", file=sys.stderr)
+        return 1
+    return _run(run_episode, cfg, out, state)
+
+
+def resume_cli(argv: list[str]) -> int:
+    import argparse
+
+    from referee.episode import EpisodeFormatError, EpisodeState, resume_episode
+    from referee.finals import EntrantError, ShotsRootError, verify_finals_entrants, verify_finals_shots_root
+
+    ap = argparse.ArgumentParser(prog="python -m referee resume")
+    ap.add_argument("episode_dir", type=Path)
+    a = ap.parse_args(argv)
+    cfg, episode_dir = load_config(), a.episode_dir.expanduser().resolve()
+    try:
+        state = EpisodeState.load(cfg, episode_dir)
+        if not state.practice:
+            verify_finals_entrants(cfg, state.specs["claude"], state.specs["chatgpt"])
+            verify_finals_shots_root(cfg, episode_dir)
+    except (OSError, EpisodeFormatError, EntrantError, ShotsRootError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 1
+    return _run(resume_episode, cfg, episode_dir)
+
+
+def series_cli(argv: list[str]) -> int:
+    import argparse
+
+    from referee.episode import series_scoreboard
+
+    ap = argparse.ArgumentParser(prog="python -m referee series")
+    ap.add_argument("--tapes", type=Path, help="folder holding ep<N>/ (default: [dirs] tapes in smk.toml)")
+    a = ap.parse_args(argv)
+    cfg = load_config()
+    board = series_scoreboard(cfg, (a.tapes or cfg.tapes_dir).expanduser().resolve())
+    for e in board["episodes"]:
+        line = f"ep{e['no']} {e['mode']:6} {e['course']:16} {e['status']}"
+        if "legs_won" in e:
+            line += f"  legs claude {e['legs_won']['claude']}-{e['legs_won']['chatgpt']} chatgpt"
+        if e["status"] == "complete":
+            line += f"  winner: {e['winner'] or 'draw'}" + (f" ({e['tiebreak']})" if e["tiebreak"] else "")
+        print(line)
+    w, lw = board["won"], board["legs_won"]
+    print(f"episodes won: claude {w['claude']}, chatgpt {w['chatgpt']} "
+          f"(race {board['won_race']['claude']}-{board['won_race']['chatgpt']}, "
+          f"battle {board['won_battle']['claude']}-{board['won_battle']['chatgpt']})")
+    print(f"legs won: claude {lw['claude']}, chatgpt {lw['chatgpt']}")
+    print(f"leader: {board['leader'] or 'level'}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["doctor"]:
         return doctor()
@@ -65,7 +216,21 @@ def main(argv: list[str]) -> int:
         from referee.devtools import ramsearch
 
         return ramsearch(argv[1:])
-    print("usage: python -m referee doctor | boot | shot ... | ramsearch ...", file=sys.stderr)
+    if argv[:1] == ["practice"]:
+        return practice_cli(argv[1:])
+    if argv[:1] == ["episode"]:
+        return episode_cli(argv[1:])
+    if argv[:1] == ["resume"]:
+        return resume_cli(argv[1:])
+    if argv[:1] == ["series"]:
+        return series_cli(argv[1:])
+    if argv[:1] == ["strip-sentences"] and len(argv) == 3:
+        from referee.tape import strip_sentences
+
+        strip_sentences(Path(argv[1]), Path(argv[2]))
+        return 0
+    print("usage: python -m referee doctor | boot | practice ... | episode N ... | resume DIR | series ... "
+          "| strip-sentences SRC DST | shot ... | ramsearch ...", file=sys.stderr)
     return 2
 
 
