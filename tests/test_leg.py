@@ -542,9 +542,18 @@ async def test_a_run_as_seat_is_cleared_before_any_player_starts(cfg, start, tmp
     async def fake_clear(label, *, run_as=None, pid_file=None):
         seen.append((label, run_as, pid_file))
 
+    cleanup_users = []
+
+    def fake_cleanup(user):
+        # This test only models run_as. Never kill real processes of an installed player account.
+        cleanup_users.append(user)
+        return ["true"]
+
     monkeypatch.setattr(leg_mod, "clear_stale", fake_clear)
+    monkeypatch.setattr(leg_mod, "run_as_cleanup", fake_cleanup)
     monkeypatch.setattr(leg_mod, "player_run_as", lambda s, c: "smkclaude" if s == "dummy:idle" else None)
     await run_leg(race(), spec("dummy:idle", "dummy:crash:1", start), cfg, tmp_path)
+    assert cleanup_users == ["smkclaude"]
     assert seen == [("P1 (dummy-p1)", "smkclaude", None), ("P2 (dummy-p2)", None, tmp_path / "logs" / "P2.pid")]
 
 
