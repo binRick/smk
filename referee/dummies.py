@@ -1,0 +1,97 @@
+"""Dummy players for tests and smoke legs: python -m referee.dummies --kind KIND [...]."""
+import argparse
+import json
+import random
+import sys
+import time
+
+from referee.player import DUMMY_KINDS
+
+STEERING = ((), ("left",), ("right",))
+
+
+def idle(n: int, frames: int) -> dict:
+    return {"decision": n, "frames": [[] for _ in range(frames)], "say": "Standing still."}
+
+
+def cruise(n: int, frames: int) -> dict:
+    return {"decision": n, "frames": [["accel"] for _ in range(frames)], "say": "Flat out."}
+
+
+def random_reply(n: int, frames: int, rng: random.Random) -> dict:
+    out = []
+    for _ in range(frames):
+        buttons = list(rng.choice(STEERING))
+        if rng.random() < 0.9:
+            buttons.append("accel")
+        if rng.random() < 0.05:
+            buttons.append("item")
+        if rng.random() < 0.05:
+            buttons.append("hop")
+        out.append(buttons)
+    return {"decision": n, "frames": out, "say": "Random buttons."}
+
+
+def send(obj) -> None:
+    sys.stdout.write((obj if isinstance(obj, str) else json.dumps(obj)) + "\n")
+    sys.stdout.flush()
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(prog="referee.dummies")
+    ap.add_argument("--kind", required=True, choices=DUMMY_KINDS)
+    ap.add_argument("--seed", type=int, default=0, help="random: RNG seed")
+    ap.add_argument("--seconds", type=float, default=25.0, help="slow: seconds to sleep before each reply")
+    ap.add_argument("--at", type=int, default=1, help="crash: decision number to exit on; quit: to exit after")
+    ap.add_argument("--n", type=int, default=None, help="broken: decisions to break (default: all)")
+    args = ap.parse_args(argv)
+
+    rng = random.Random(args.seed)
+    frames = 12
+    broken_left = args.n
+    for line in sys.stdin:
+        msg = json.loads(line)
+        kind = msg.get("type")
+        if kind == "hello":
+            frames = msg.get("frames_per_decision", frames)
+        elif kind == "bye":
+            return
+        if kind != "decide":
+            continue
+        n = msg["decision"]
+        if args.kind == "random":
+            send(random_reply(n, frames, rng))
+        elif args.kind == "cruise":
+            send(cruise(n, frames))
+        elif args.kind == "slow":
+            time.sleep(args.seconds)
+            send(idle(n, frames))
+        elif args.kind == "broken" and (broken_left is None or broken_left > 0):
+            broken_left = None if broken_left is None else broken_left - 1
+            send("{this is not json")
+        elif args.kind == "crash" and n == args.at:
+            sys.exit(3)
+        elif args.kind == "quit" and n == args.at:  # answers, then exits
+            send(idle(n, frames))
+            sys.exit(0)
+        elif args.kind == "flood":  # thousands of replies to an expired decision and 1 MB of stderr, then a reply
+            sys.stdout.write((json.dumps({"decision": n - 1, "say": "x" * 200}) + "\n") * 5000)
+            sys.stderr.write(("y" * 1023 + "\n") * 1024)
+            sys.stderr.flush()
+            send(idle(n, frames))
+        elif args.kind == "surrogate":  # lone-surrogate JSON escapes in a button name, then in an error value
+            bad = chr(0xD800)  # json.dumps writes it as an escape
+            send({"decision": n, "frames": [[bad]] * frames, "say": "x."} if n % 2 else {"decision": n, "error": bad})
+        elif args.kind == "noisy":
+            send("NOISY DUMMY v1 -- not a reply")
+            sys.stderr.write(("x" * 1023 + "\n") * 1024)
+            sys.stderr.flush()
+            send(idle(n, frames))
+        elif args.kind == "down":
+            send({"decision": n, "error": "usage_limit", "detail": "test"})
+        else:
+            send(idle(n, frames))
+
+
+if __name__ == "__main__":
+    main()
