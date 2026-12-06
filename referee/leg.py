@@ -97,6 +97,8 @@ def leg_end(f: Facts, cfg: Config) -> tuple[End, str | None] | None:
     (lap, then place) wins. Battle: a kart with no balloons left loses; race time (which starts at GO) reaching
     battle_cap_frames ends it, more balloons winning and equal balloons a draw."""
     if f.mode == "race":
+        # read_facts derives a race's OVER from the karts (the phase byte stays "racing" on WON / LOST): OVER is
+        # exactly "a kart has finished", so checking finished covers OVER too (test_race_over_is_a_finished_kart).
         done = [s for s, k in zip(SIDES, (f.p1, f.p2)) if k.finished]
         if done:
             return "finished", done[0] if len(done) == 1 else _ahead(f.p1, f.p2)

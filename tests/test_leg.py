@@ -76,6 +76,19 @@ def test_random_vs_idle_completes(completed_leg):
     assert r.decisions == len(effective_decisions(leg_dir)) == 13
 
 
+@pytest.mark.parametrize("phase_byte", [4, 6])
+@pytest.mark.parametrize("p1_lap, p2_lap", [(127, 127), (128, 132), (132, 133), (133, 128), (133, 133)])
+def test_race_over_is_a_finished_kart(cfg, phase_byte, p1_lap, p2_lap):
+    """A race reads OVER exactly when a kart has finished, so leg_end needs no separate OVER check: it ends the leg
+    on every OVER frame, and on no other."""
+    from referee.facts import Phase
+    from tests.scenarios import ram_with
+
+    f = read_facts(ram_with(phase=phase_byte, p1_lap=p1_lap, p2_lap=p2_lap, p2_driver=2), "race", "mario_circuit_1")
+    assert (f.phase == Phase.OVER) == (f.p1.finished or f.p2.finished)
+    assert (leg_mod.leg_end(f, cfg) is not None) == (f.phase == Phase.OVER)
+
+
 async def test_race_p2_wins(cfg, start, tmp_path):
     emu = race({100: {"p2_lap": 133}})
     r = await run_leg(emu, spec("dummy:idle", "dummy:idle", start), cfg, tmp_path / "leg")
