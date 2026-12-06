@@ -87,14 +87,15 @@ recorder for analysis, the screen layout and the analysis tools.
   unlock; the builder checks which (my call).
 - **Battle Mode episodes:** Battle Courses 1–4. The game's balloon battle (each kart starts with 3 balloons), items on.
 - **Scoring:** each leg is won by the first kart across the line (Match Race) or the last kart with balloons (Battle).
-  An episode is won 2–0 or 1–1. At 1–1: Match Race goes to the lower total race time over both legs; Battle goes to
+  An episode is won 2–0 or 1–1. At 1–1: Match Race goes to the faster winning time (the game ends a race at the first finish, so only
+  winners have times; revised 2026-12-05 after Task 4 found this); Battle goes to
   the more balloons popped over both legs; still equal, the episode is a draw. (My call: every episode can produce
   a headline.) The series scoreboard counts episodes won per side, with Match Race and Battle shown separately and
   in total.
-- **No clean result (my calls):** a kart that hasn't finished by the Match Race cap (§7.3) loses that leg, and its
-  time for the tie-break is the race time when the leg ended. A drawn Battle leg scores for neither side and is not
-  replayed (a draw is a result worth showing). The episode goes to the side with more legs won; when equal (1–1 or
-  0–0, draws included), the tie-breaks above decide; still equal, the episode is a draw.
+- **No clean result (my calls):** a race won at the hard cap counts the cap time as the winner's time. A drawn
+  Battle leg scores for neither side and is not replayed (a draw is a result worth showing). The episode goes to the
+  side with more legs won; when equal (1–1 or 0–0, draws included), the tie-breaks above decide; still equal, the
+  episode is a draw.
 - **Series winner (my call):** most episodes won; then most legs won; then a drawn series. No decider episode.
 - Each episode is run on its own, on the operator's command, and the series can be filmed one episode at a time.
   Episodes are numbered and their order is fixed in the config. Real time: a 5-lap race is roughly 450–700
@@ -115,11 +116,10 @@ on separate monotonic clocks, the game waits for the slower one, late or broken 
 referee runs ahead while the game ignores input. A kart that has finished keeps being asked nothing; the referee
 plays on with no buttons for it until the leg ends.
 
-Leg end: Match Race ends when both karts have finished, or when the second kart has not finished within a cap after
-the first (builder measures what the game itself does; my default cap: 60 s of game time, after which the leg ends
-and the unfinished kart is recorded as not finishing). Battle ends when the game declares a winner, or at a
-referee cap of 3 minutes of game time; then the kart with more balloons wins, equal balloons is a drawn leg.
-(My calls.) A stuck cap as in `../mk` pauses a leg that never ends. Match Race also has a hard cap that doesn't depend on the
+Leg end: the game itself ends a Match Race at the first finish (WON/LOST at once; found in Task 4), so the first
+kart across the line wins and its finish time is recorded. A race with no finisher by the 8-minute hard cap goes to the
+kart ahead. Battle ends when the game declares a winner, or at a referee cap of 3 minutes of game time; then the kart
+with more balloons wins, equal balloons is a drawn leg. (My calls.) A stuck cap as in `../mk` pauses a leg that never ends. Match Race also has a hard cap that doesn't depend on the
 first kart finishing: 8 minutes of race time, after which the kart ahead (by lap, then place) wins the leg. (My call.)
 
 ### 7.4 What the players see
