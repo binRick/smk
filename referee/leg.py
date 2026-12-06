@@ -25,7 +25,8 @@ MAX_SKIP_FRAMES = 600  # most frames in one skip record
 MAX_LEG_FRAMES = 36000  # an attempt (a leg, or its part after a resume) this long without ending pauses as "stuck"
 SCORING_SETTLE_S = 0.2  # before a leg is scored, time for a player's exit to be noticed
 FRAMES_PER_SECOND = 60  # the caps are set in frames; the race clock they are measured on counts hundredths
-HASH_IGNORED = frozenset({"logs", "__pycache__", ".git"})  # folders player_hash leaves out, at any depth
+# folders player_hash leaves out, at any depth; HASH_PROGRAM below holds a copy of this set (keep the two the same)
+HASH_IGNORED = frozenset({"logs", "__pycache__", ".git"})
 
 log = logging.getLogger(__name__)
 
