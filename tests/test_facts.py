@@ -71,10 +71,22 @@ def test_countdown():
     (0, 0, 0, "driving"), (2, 0x80, 0, "airborne"), (4, 0, 0, "fallen"), (8, 0, 0, "fallen"),
     (12, 0, 0, "rescued"), (14, 0, 0, "rescued"), (0, 3, 0, "spun_out"), (0, 2, 0, "spun_out"),
     (0, 0, 12, "spun_out"), (0, 0, 16, "spun_out"), (0, 0, 28, "driving"), (0, 0, 2, "driving"),
+    (2, 0xA0, 24, "airborne"), (0, 0x20, 0, "driving"), (2, 0xA3, 0, "spun_out"),
 ])
 def test_kart_state(motion, hit, skid, state):
     f = read_facts(ram_with(**RACING, p1_motion=motion, p1_hit=hit, p1_skid=skid), "race", "mario_circuit_1")
     assert f.p1.state == state
+
+
+def test_legacy_feather_facts_are_available_for_historical_tapes():
+    ram = ram_with(**RACING, p1_motion=0, p1_hit=0x20)
+    assert read_facts(ram, "race", "mario_circuit_1", version=1).p1.state == "spun_out"
+    assert read_facts(ram, "race", "mario_circuit_1", version=2).p1.state == "driving"
+
+
+def test_unknown_facts_version_is_refused():
+    with pytest.raises(ValueError, match="facts version"):
+        read_facts(ram_with(**RACING), "race", "mario_circuit_1", version=99)
 
 
 @pytest.mark.parametrize("raw, popped, balloons", [(1, 0, 3), (2, 4, 2), (1, 4, 1), (0, 4, 0), (0, 0, 0)])

@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 log = logging.getLogger(__name__)
+FACTS_VERSION = 2
 _warned_phases: set[str] = set()  # unknown phase names already warned about
 
 
@@ -162,7 +163,7 @@ def _balloons(ram: bytes, m: RamMap, p: str) -> int:
     return raw if m[f"{p}_popped"].value(ram) else m.battle_balloons
 
 
-def _kart(ram: bytes, m: RamMap, p: str, race: bool) -> Kart:
+def _kart(ram: bytes, m: RamMap, p: str, race: bool, hit_mask: int) -> Kart:
     lap_raw = m[f"{p}_lap"].value(ram) - m.lap_base  # 0 on the grid, 1-5 racing, 6 finished
     finished = race and lap_raw > m.laps_total
     item = None
@@ -175,7 +176,7 @@ def _kart(ram: bytes, m: RamMap, p: str, race: bool) -> Kart:
         state = "finished"
     elif motion in ("fallen", "rescued"):
         state = motion
-    elif m[f"{p}_hit"].value(ram) & 0x7F or m[f"{p}_skid"].value(ram) in SPIN_SKIDS:
+    elif m[f"{p}_hit"].value(ram) & hit_mask or m[f"{p}_skid"].value(ram) in SPIN_SKIDS:
         state = "spun_out"
     elif motion == "airborne":
         state = "airborne"
@@ -197,12 +198,18 @@ def _kart(ram: bytes, m: RamMap, p: str, race: bool) -> Kart:
     )
 
 
-def read_facts(ram: bytes, mode: str, course: str, ram_map: RamMap | None = None) -> Facts:
+def read_facts(ram: bytes, mode: str, course: str, ram_map: RamMap | None = None,
+               *, version: int = FACTS_VERSION) -> Facts:
     """The phase: OVER once a kart has finished (Match Race ends there: the game shows WON / LOST and the other kart
     stops) or a kart has no balloons left; else COUNTDOWN until GO, then RACING."""
+    if version not in (1, FACTS_VERSION):
+        raise ValueError(f"unsupported facts version: {version}")
     m = ram_map or DEFAULT_RAM_MAP
     race = mode == "race"
-    p1, p2 = _kart(ram, m, "p1", race), _kart(ram, m, "p2", race)
+    # Bit 7 marks airborne; bit 5 selects the feather's rotation direction and may persist after landing.
+    # Neither is a damage flag. Version 1 reproduces the interpretation recorded in historical tapes.
+    hit_mask = 0x7F if version == 1 else 0x5F
+    p1, p2 = _kart(ram, m, "p1", race, hit_mask), _kart(ram, m, "p2", race, hit_mask)
     if p1.finished or p2.finished or 0 in (p1.balloons, p2.balloons):
         phase = Phase.OVER
     elif (phase_name := m["phase"].name(ram)) == "countdown":

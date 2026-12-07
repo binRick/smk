@@ -210,6 +210,7 @@ def test_meta(completed_leg, cfg):
     assert (meta["leg_id"], meta["episode_no"], meta["leg_no"], meta["header_label"]) == ("test-leg", 1, 1, "TEST")
     assert (meta["mode"], meta["course"]) == ("race", "mario_circuit_1")
     assert meta["telemetry_fields"] == list(TELEMETRY_FIELDS)
+    assert meta["facts_version"] == 2
     assert meta["score"] == [0, 0] and meta["frames_per_decision"] == cfg.frames_per_decision
     assert meta["answer_timeout_s"] == cfg.answer_timeout_s and meta["fps"] > 60 and meta["sample_rate"] > 32000
     assert meta["seats"]["P1"] == {"player": "dummy-p1", "spec": "dummy:random:1", "driver": "mario",

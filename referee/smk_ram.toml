@@ -173,7 +173,8 @@ width = 1
 map = { "0" = "driving", "2" = "airborne", "4" = "fallen", "6" = "fallen", "8" = "fallen", "12" = "rescued", "14" = "rescued" }
 
 # Hit by a shell: 2 or 3 while the kart tumbles or spins (about 85 frames), 4 for one frame at the end, else 0.
-# Bit 7 is set in the air.
+# Bit 7 is set in the air. Bit 5 selects feather rotation direction and can persist after landing;
+# it is not damage. Facts v2 ignores both flag bits; tapes without facts_version retain v1 interpretation.
 [p1_hit]
 offset = 0x10e3
 width = 1

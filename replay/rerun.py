@@ -76,7 +76,7 @@ def rerun(leg_dir: Path, cfg: Config, emu: Emulator, with_states: bool = True,
     def frame(expected: str, got: str, held: dict[str, list[str]] | None, index: int | None) -> ReplayFrame:
         if got != expected:
             raise ReplayMismatch(emu.frame_count, expected, got)
-        facts = read_facts(emu.ram(), mode, course)
+        facts = read_facts(emu.ram(), mode, course, version=reader.meta.get("facts_version", 1))
         row = json.loads(json.dumps(telemetry_row(emu.frame_count, facts)))
         want = next(rows, None)
         if want != row:

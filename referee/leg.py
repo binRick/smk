@@ -15,7 +15,7 @@ from referee import protocol
 from referee.buttons import GAME_BUTTONS
 from referee.config import Config
 from referee.emulator import Emulator
-from referee.facts import TELEMETRY_FIELDS, Facts, Kart, accepts_input, read_facts, telemetry_row
+from referee.facts import FACTS_VERSION, TELEMETRY_FIELDS, Facts, Kart, accepts_input, read_facts, telemetry_row
 from referee.player import (Answer, PlayerDown, PlayerProcess, clear_stale, player_command, player_run_as,
                             run_as_cleanup)
 from referee.tape import TapeReader, TapeWriter, shots_dir, tape_real_time_ms
@@ -225,6 +225,7 @@ def _meta(spec: LegSpec, cfg: Config, emu: Emulator) -> dict:
         "score": list(spec.score), "seats": {"P1": seat(spec.p1), "P2": seat(spec.p2)}, "fps": emu.fps,
         "sample_rate": emu.sample_rate, "frames_per_decision": cfg.frames_per_decision,
         "answer_timeout_s": cfg.answer_timeout_s, "telemetry_fields": list(TELEMETRY_FIELDS),
+        "facts_version": FACTS_VERSION,
         "started_wall": _wall_ms(),
     }
 
@@ -249,9 +250,10 @@ class _Leg:
         self.tape: TapeWriter | None = None
         self.real_time_ms = 0  # REAL TIME this leg had before a resume
         self.players: dict[str, PlayerProcess] = {}
+        self.facts_version = FACTS_VERSION
 
     def _facts(self) -> Facts:
-        return read_facts(self.emu.ram(), self.spec.mode, self.spec.course)
+        return read_facts(self.emu.ram(), self.spec.mode, self.spec.course, version=self.facts_version)
 
     async def run(self, resume: bool) -> LegResult:
         # Nothing from an earlier attempt may still run for either seat (a crashed referee never cleaned up): checked
@@ -291,6 +293,9 @@ class _Leg:
         """Set up the tape and load the state the leg goes on from."""
         if resume:
             reader = TapeReader(self.dir)
+            self.facts_version = reader.meta.get("facts_version", 1)
+            if self.facts_version not in (1, FACTS_VERSION):
+                raise ValueError(f"unsupported facts version: {self.facts_version}")
             self.d = reader.last_completed_decision()
             state = reader.state_at(self.d)
             if state is None:
