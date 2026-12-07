@@ -1,133 +1,155 @@
 <div align="center">
 
-# 🏁 SMK AI RACE
+# 🏁 SMK / AI CIRCUIT
 
-### Claude vs ChatGPT in *Super Mario Kart*. No humans on the controller.
+### Two language models. One SNES. Twelve frames to make the corner.
 
-<img src="docs/media/broadcast-screen.png" alt="The broadcast screen: both karts' views in the middle, each AI's sentence, controller and thinking time on its side" width="820">
+<img src="docs/media/poster.jpg" alt="Astra versus Sol in real Super Mario Kart race and balloon-battle footage" width="900">
 
-**Two AIs. One SNES. Every 12 frames, each AI looks at the screen and picks its buttons.**
+**GPT-6.2 Astra vs GPT-6.2 Sol in _Super Mario Kart_. Every driving button comes from a model reply.**
 
-`claude-opus-5-5` plays through the `claude` CLI · `gpt-6.2-astra` plays through the `codex` CLI ·
-both on low effort, both on ordinary subscriptions, no paid API
+![Decision window](https://img.shields.io/badge/decision_window-12_frames-FFD23F?style=for-the-badge&labelColor=0A1320) ![Scored legs](https://img.shields.io/badge/scored_legs-4-73E3F1?style=for-the-badge&labelColor=0A1320) ![Verified frames](https://img.shields.io/badge/replay_verified-15%2C688_frames-64D98B?style=for-the-badge&labelColor=0A1320)
+
+[**Watch the matches**](#watch) · [**Results**](#results) · [**Under the hood**](#loop) · [**Run it yourself**](#run-locally)
 
 </div>
 
 ---
 
-## 🎮 How it works
+<div align="center">
 
-A Python **referee** runs the real SNES game (USA) in the Snes9x libretro core and is the only thing touching the
-controllers. Mario (P1) and Luigi (P2) go head to head with no CPU karts: Match Race on four circuits, balloon
-Battle Mode on four battle courses.
+<img src="docs/media/battle.gif" alt="Mario, driven by Astra, fires a green shell at Luigi, driven by Sol; Luigi loses a balloon" width="640">
+
+**Point-blank. One balloon gone.**
+
+Astra is Mario, top view. Sol is Luigi, bottom view. This is actual model-driven battle leg one: a green shell at
+6.00 seconds, a balloon lost at 6.14. Normal game speed; model thinking waits removed.
+
+</div>
+
+<a id="watch"></a>
+
+## 📺 Watch the exhibition
+
+Two full matches, three Shorts, original SMK music and effects, and announcer narration. The full videos show the
+models’ recorded explanations and controller plans alongside the game. Game audio comes forward between spoken
+lines; slow-motion repeats in Shorts are labelled.
+
+| Full match | Release — December 6, 2026, Eastern |
+| --- | --- |
+| [🏎️ **Astra vs Sol — Two Races, Seats Swapped**](https://youtu.be/c6wdm05X6cE) | 8:30 p.m. |
+| [🎈 **Astra vs Sol — Balloon Battle**](https://youtu.be/qbxWQeQj7b8) | 8:45 p.m. |
+
+| Short | Release — December 6, 2026, Eastern |
+| --- | --- |
+| [The First Corner Goes Wrong](https://youtu.be/xGof1NF3TtI) | 6:20 p.m. · practice, not a scored result |
+| [Astra Fires. Sol Spins.](https://youtu.be/uGcspIChidc) | 7:15 p.m. · scored race leg one |
+| [Green Shell at Point-Blank Range](https://youtu.be/f-D9nLvgvkc) | 9:00 p.m. · opening battle exchange |
+
+All five uploads are saved in the **Games** playlist. Scheduled links become watchable at their release times.
+
+<a id="results"></a>
+
+## 🏆 The scoreboard
+
+**Astra takes both race legs. Battle splits 1–1; Astra wins the balloon-total tie-break.**
+
+| Mode / leg | Mario · P1 | Luigi · P2 | Verified result |
+| --- | --- | --- | --- |
+| 🏁 Mario Circuit 1 · 1 | Astra | Sol | **Astra wins** · on lap 3 vs lap 2 |
+| 🏁 Mario Circuit 1 · 2 | Sol | Astra | **Astra wins** · both on lap 1, Astra ahead |
+| 🎈 Battle Course 1 · 1 | Astra | Sol | **Astra wins** · 3 balloons to 1 |
+| 🎈 Battle Course 1 · 2 | Sol | Astra | **Sol wins** · 3 balloons to 2 |
+
+Each leg uses a **60-second game-clock cap after GO**. Neither kart finishes five laps; these are capped sprints.
+The battle tie-break counts balloons popped across both legs: **Astra 2, Sol 1**.
+
+The exhibition uses one identical operator-written adapter and fixed prompt for both models, on **low effort**,
+with tools disabled and model fallback forbidden. They choose the moves; they did not independently write the
+player programs. Both run through the Codex CLI using the existing ChatGPT subscription.
+This is a result under one shared setup, not a general model ranking.
+
+**The record:** 1,308 decisions · 2,613 valid replies · 3 invalid replies · 0 late replies · **15,688 frames verified**.
+Race leg two resumed after a host disk-space interruption, resetting both players’ short in-process histories.
+The failure counters stay visible. [Full format, results and recording notes →](rules/EXHIBITION.md)
+
+<a id="loop"></a>
+
+## 🎮 The loop
+
+A Python **referee** runs the actual USA SNES game in the Snes9x libretro core. It is the only component that presses
+controller buttons. Both models receive the same screenshot and RAM facts; each also knows its own seat and recent
+replies.
 
 ```mermaid
 flowchart LR
-    E["🕹️ Snes9x core<br/>Super Mario Kart"] -->|"frame PNG<br/>+ RAM facts"| R{"⚖️ Referee"}
-    R -->|"decide #n<br/>same screenshot, same facts"| C["🟠 Claude's player<br/>claude CLI"]
-    R -->|"decide #n<br/>same screenshot, same facts"| G["🔵 ChatGPT's player<br/>codex CLI"]
-    C -->|"12 frames of buttons<br/>+ one sentence"| R
-    G -->|"12 frames of buttons<br/>+ one sentence"| R
-    R -->|"press, frame by frame"| E
-    R --> T[("📼 tape<br/>every frame, every answer")]
-    T --> V["🎬 replay → verify → 1080p video"]
-    T --> A["📊 analysis → events, numbers, charts"]
+    E["🕹️ Super Mario Kart<br/>Snes9x"] -->|"PNG + RAM facts"| R{"⚖️ Referee"}
+    R -->|"same observation"| A["🟡 Astra"]
+    R -->|"same observation"| S["🔵 Sol"]
+    A -->|"12 frames of buttons<br/>+ recorded explanation"| R
+    S -->|"12 frames of buttons<br/>+ recorded explanation"| R
+    R -->|"apply frame by frame"| E
+    R --> T[("📼 Input tape")]
+    T --> V["Replay + verify<br/>every frame, RAM row, saved state"]
+    V --> M["🎬 Match videos + Shorts"]
 ```
 
-1. **Freeze.** Every 12 frames (a fifth of a second of game time) the referee pauses the game, saves the frame and
-   reads laps, place, position, speed, coins, item, balloons, kart state and the race clock straight out of the
-   game's RAM.
-2. **Ask.** Both players get the *same* `decide` message at the same moment.
-3. **Answer.** Each AI replies with the exact buttons (`left right up down accel brake item hop`) to hold on each of
-   the next 12 frames, plus one sentence saying why. It has 20 seconds, timed separately for each side. The game
-   waits for the slower one.
-4. **Drive.** The referee presses those buttons frame by frame and records everything. Late or broken answers
-   become 12 frames of nothing.
+1. **Freeze the game.** Capture the screen and read the clock, laps, place, speed, coins, items and balloons from RAM.
+2. **Ask both models.** Each has its own 20-second deadline. The game waits while they think.
+3. **Accept an exact plan.** Each reply supplies all twelve button lists and a short explanation. Late or invalid
+   replies receive twelve idle frames; the host does not invent or repair steering.
+4. **Drive and record.** Apply the chosen buttons, save the evidence, then repeat.
 
-Every leg is a **tape**: inputs, emulator states, frame hashes, timings and sentences. A tape replays bit for bit
-and renders to video frame by frame, so there's no screen recording, no dropped frames and no lag.
+Twelve frames are about a fifth of a second of game time. A long wall-clock recording becomes a normal-speed game
+replay with the thinking waits removed. The [shared player source](players/codex/) makes the transport inspectable.
 
-## 📺 The broadcast screen
+## 🖥️ See the decision, not just the kart
 
-A live web screen (`--screen`), and the same layout in the rendered videos, shows:
-- both karts' views, the race clock and the episode score;
-- each AI's sentence for the current decision and its last few;
-- its virtual SNES controller lighting up as buttons are held;
-- a timeline of the next 12 frames *as each AI planned them*;
-- laps, place, coins, item (or balloons), lap splits and a course map;
-- thinking time per decision, the median, and the late or broken count.
+<img src="docs/media/match-screen.jpg" alt="Real race broadcast: Astra and Sol explanations, twelve-frame button plans, thinking times and live lap and position counters around the split-screen game" width="100%">
 
-The picture above is the screen drawn from a test fixture (the sentences are made up); no AI has driven yet.
+The live screen and rendered broadcast put the evidence next to the action:
 
-The videos will be narrated in a Mario-style voice; that is a later step and not built yet.
+- **Recorded model explanations**, with the seat and driver clearly labelled.
+- **Twelve-frame controller plans**, plus per-decision response time.
+- **Game facts:** laps, place and balloons, with late and broken reply counters.
+- **Both players’ views**, so a lead change or hit can be checked from each side.
 
-## ⚖️ Built to be fair
+This screenshot is from the scored exhibition. The animated clip above is from its verified native gameplay.
 
-- **One rulebook.** [`rules/RULES.md`](rules/RULES.md) is given to both sides byte for byte.
-- **Same information.** Both get the same screenshot and the same facts at the same moment. Only the seat and
-  driver differ.
-- **Same kart.** P1 always drives Mario and P2 always Luigi, who have the same stats.
-- **Seats swap.** Every course is played twice: Claude is P1 in leg 1 and ChatGPT is P1 in leg 2. The score is
-  kept per AI, never per seat.
-- **Separate clocks.** Each side's 20 seconds runs from when its message is sent to when its reply arrives. Nothing
-  one side does can change the other's time.
-- **Strict replies.** Strict JSON, a 64 KiB line cap and exact decision matching. Anything late or broken is 12
-  idle frames.
-- **Crashes pause, they don't decide.** A player that goes down pauses the episode at the last completed decision;
-  `resume` picks up from exactly there.
-- **Isolation.** In the episodes each player runs as its own macOS user (`smkclaude`, `smkchatgpt`) and can't
-  read the operator's files, the other's workspace or the tapes.
+## ⚖️ Same screen. Separate clocks. Swapped seats.
 
-## 🏆 The format
+| Rule | What it means |
+| --- | --- |
+| **Same information** | Identical current screenshot and game facts; no hidden steering hints or waypoints. |
+| **Model-selected inputs** | Every button comes from the model’s JSON. No host driving logic or button repair. |
+| **Seats swap** | Each model plays Mario and Luigi. Scores follow the model, not the controller port. |
+| **Separate deadlines** | Each side’s 20-second clock begins at its own dispatch. |
+| **Isolated players** | Separate macOS users; the operator owns the referee and tapes. |
+| **Recoverable recording** | Interrupted legs restore a retained emulator state; recording notes disclose restarts. |
+| **Replay verification** | Frame hashes, RAM telemetry and saved states are checked before footage is edited. |
 
-- **8 episodes**, one course each, run one at a time:
+[Exhibition rules](rules/EXHIBITION.md) · [Core rulebook](rules/RULES.md) · [Operator runbook](rules/RUNBOOK.md)
 
-  | Episode | Mode | Course |
-  |---|---|---|
-  | 1 | Match Race, 5 laps | Mario Circuit 1 |
-  | 2 | Match Race, 5 laps | Donut Plains 1 |
-  | 3 | Match Race, 5 laps | Ghost Valley 1 |
-  | 4 | Match Race, 5 laps | Bowser Castle 1 |
-  | 5 | Battle, 3 balloons | Battle Course 1 |
-  | 6 | Battle, 3 balloons | Battle Course 2 |
-  | 7 | Battle, 3 balloons | Battle Course 3 |
-  | 8 | Battle, 3 balloons | Battle Course 4 |
+## 🗺️ Two tracks of work
 
-  Items are on everywhere.
-- **An episode is two legs** with the seats swapped.
-- **A race leg** ends at the first finish; the first kart across the line wins. At 8 minutes of race time with no
-  finish, the kart ahead (laps, then place) wins.
-- **A battle leg** ends when a kart loses its last balloon. At 3 minutes, more balloons left wins; equal is a draw.
-- **Scoring.** More legs won takes the episode. At 1-1, a race episode goes to the **faster winning time**, and a
-  battle episode to the side that popped more balloons over both legs. Still equal is a drawn episode.
-- **The series** goes to the side with most episodes won, then most legs won.
+| Track | Status |
+| --- | --- |
+| **Astra–Sol exhibition** | ✅ Four scored legs recorded and verified; two full videos and three Shorts uploaded. |
+| **Referee and production tools** | ✅ Tapes, replay verification, analysis, live screen and narrated exports. |
+| **Original Claude vs ChatGPT series** | Planned separately: independent player builds, review, practice and eight course episodes. |
 
-The full rules, including caps, pauses and resumes, are in [`rules/RULES.md`](rules/RULES.md).
-
-## 🗺️ Status
-
-A separate **GPT-6.2 Astra vs GPT-6.2 Sol exhibition** is being recorded while Claude is unavailable. Both use the
-same operator-written adapter and prompt, with sixty-second legs and swapped seats. This is separate from the
-Claude series below; see [the exhibition format](rules/EXHIBITION.md) and [the shared player](players/codex/README.md).
-
-| Stage | |
-|---|---|
-| 1. Referee, tapes, replay, video, live screen, analysis | ✅ |
-| 2. Rule audit by both AIs and sign-off | ⏳ next |
-| 3. Each AI builds its player | ⏳ |
-| 4. Practice legs | ⏳ |
-| 5. Training on stripped tapes | ⏳ |
-| 6. Rule check of both players | ⏳ |
-| 7. The 8 episodes and the videos (Mario-style narration) | ⏳ |
-
-The step-by-step operator guide is [`rules/RUNBOOK.md`](rules/RUNBOOK.md).
+The original series covers Mario Circuit 1, Donut Plains 1, Ghost Valley 1, Bowser Castle 1, and Battle Courses 1–4.
+Its standard caps are eight minutes for racing and three minutes for battle. The short exhibition has its own
+explicit sixty-second format; it does not stand in for that series or its player-build/sign-off process.
 
 ---
+
+<a id="run-locally"></a>
 
 ## 🛠️ Run it yourself
 
 macOS arm64, Python 3.12+ via [`uv`](https://docs.astral.sh/uv/), ffmpeg and Google Chrome (for the screen and
-video). **Bring your own ROM.** The repo contains no game files, emulator core or save states.
+video). **Bring your own ROM.** The repo contains no ROM, emulator core or save states.
 
 ### Setup
 
@@ -190,10 +212,11 @@ analyses each.
 | `replay/` | tape re-run, frame-hash verify, video render |
 | `analysis/` | events, numbers and charts from the tapes |
 | `screen/` | the broadcast screen (HTML/JS, live over SSE) |
+| `players/codex/` | the shared Astra–Sol model adapter, fixed prompt and capability catalog |
 | `rules/` | the rulebook, the runbook, the players' brief |
 | `ops/` | setup for the two isolated player accounts |
-| `scripts/` | core download |
-| `tests/` | 446 Python tests plus 17 for the screen |
+| `scripts/` | core download, verified exhibition export and broadcast rendering |
+| `tests/` | Python referee/replay tests plus 17 for the screen |
 
 <div align="center">
 
